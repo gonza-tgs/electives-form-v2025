@@ -16,6 +16,7 @@ Requiere LibreOffice (soffice) para convertir a PDF.
 
 import argparse
 import csv
+import re
 import shutil
 import subprocess
 import sys
@@ -68,6 +69,12 @@ def leer_inscritos(ruta: Path) -> list[dict]:
     return inscritos
 
 
+def unir_marcadores(xml: str) -> str:
+    """Word parte los marcadores en varios runs al editar ({{ | nombre | }}).
+    Se quitan las etiquetas entre {{ y }}, así el marcador queda en el primer run con su formato."""
+    return re.sub(r"\{\{(.*?)\}\}", lambda m: "{{" + re.sub(r"<[^>]+>", "", m.group(1)) + "}}", xml, flags=re.S)
+
+
 def rellenar(template_xml: str, f: dict) -> str:
     curso, nivel, _ = CURSOS[int(f["class_id"])]
     valores = {
@@ -113,7 +120,7 @@ def main() -> None:
     salida = a.salida or RAIZ / "data" / f"cartas_electividad_{anio}.pdf"
 
     with zipfile.ZipFile(a.template) as z:
-        template_xml = z.read("word/document.xml").decode("utf-8")
+        template_xml = unir_marcadores(z.read("word/document.xml").decode("utf-8"))
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
